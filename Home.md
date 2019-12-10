@@ -166,9 +166,7 @@ Fortunately `RPyC` provides the following functions, that put together can be  a
 2. `deliver`: "delivers (recreates) a local object on the other party. the object is pickled locally and unpickled on the remote side, thus moved by value. changes made to the remote object will not reflect locally."
 3. `execute`: allows execute arbitrary statements on the remote RPyC server container the remote node.
 
-# What about Node's communication?
-## TCP
-## UDP
+So basically, one can implemented a certain behavior (function) locally, deploy remotely with `teleport_function`, upload the necessary data if needed with `deliver`, then hook the function and data on the remote node with execute. The remote object will not have any handles to local data/objects and will not need and network communication to execute its function. If this is done on a pre-simulation phase, it will eliminates any latency.
 # Dynamic Method Insertion
 This is not implemented. But it could be an interesting functionality to have. It basically means the ability to dynamically interact with single objects, by adding methods, replacing existing ones...etc without modifying the underlying class implementation. All this at runtime.
 
