@@ -1,3 +1,12 @@
+# Table of Contents
+1. [What about the Clock?](#what-about-the-clock)
+    1. [Discrete Event-Driven Simulation](#discrete-event-driven-simulation)
+        1. [The problem with simpy](#the-problem-with-simpy)
+    2. [Realtime Event-Driven node with asyncio](#realtime-event-driven-node-with-asyncio)
+2. [What about RPC?](#what-about-rpc)
+    1. [RPyC objects latency](#RPyC-objects-latency)
+3. [Dynamic Method Insertion](#dynamic-method-insertion)
+
 # What about the Clock?
 ## Discrete Event-Driven Simulation
 The idea of building an event-driven framework, in addition to the desire to run in both simulation and realtime
