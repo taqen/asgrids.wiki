@@ -2,9 +2,7 @@
 ## Discrete Event-Driven Simulation
 The idea of building an event-driven framework, in addition to the desire to run in both simulation and realtime
 The initial design envisioned relying on simpy as a core simulation and realtime clock provider.
-Problems rose with simpy (and any similar discrete-event simulator)
-
-## Realtime Event-Driven
+Problems rose with simpy (and fundamentally any similar discrete-event simulator)
 
 ### The problem with simpy
 Current implementation of RealtimeEnvironment.step() sleeps for delta = real_time - time() to sync with python's monotonic clock.
@@ -142,12 +140,38 @@ And to conclude, the final issue is the queue explosion effect, when the simulat
 
 The ultimate solution is to move away from simpy.
 
-### asyncio
-Oh asyncio! it took sometime but here we are. Asyncio proved to be an ideal alternative to memory-effeciently implement our event-driven ```node``` 
+## Realtime Event-Driven node with asyncio
+Oh `asyncio`! it took sometime but here we are. Asyncio proved to be an ideal alternative to memory-effeciently implement our event-driven ```node```.
+
+`asyncio` does a lot of stuff. The core functions that our scheduling mechanism relies on are:
+1. `asyncio.sleep(delay)`: With this a coroutine (event) can asynchronously sleep in rt without blocking other coroutines, thus bypassing the uninterruptible sleep we faced with simpy.
+2. `loop.call_soon`: This will attempt immediate invocation of the provided action, the action that is defining what the scheduled event is doing.
+3. `loop.run_coroutine_threadsafe`: (1) and (2) will generate a coroutine object that is thread-safely inserted in a `asyncio` loop for handling. This will return a `concurrent.futures.Future`, that we can use to cancel the event as long as it is still not in processing or processed.
+
 # What about RPC?
+A straightforward way to implemented a central point of simulation control and deployment on remote nodes, is using a Remote Procedure Calling approach.
+For this we relied on RPyC to provide a pythonic implementation, easy to use API, and most importantly seamless object proxying that allows us to deploy objects remotely and interact with them as if they were local.
+
+Immediately after implementing our design on top of RPyC, problems appeared.
 
 ## RPyC objects latency
+The nature of RPC and object proxying means that local interaction with proxys of remote objects, need to generate traffic to synchronize object state and preserve consistency between local mirrors and actual objects.
+
+This also means that a remote object that contains handles to local ones, will need to communicate in order to get actual data or needed functionality from these objects.
+
+When used blindly, this means RPyC wrapped objects in our event-driven and callback-based code will trigger a complex chain of dependency between local data/objects and remote ones, with so much traffic that the whole functioning of the simulation will be slowed down, and simulation nodes will lose sync and consistency.
+
+Fortunately `RPyC` provides the following functions, that put together can be  a remedy to this dilemma:
+1. `teleport_function`: "“Teleports” a function (including nested functions/closures) over the RPyC connection. The function is passed in bytecode form and reconstructed on the other side."
+2. `deliver`: "delivers (recreates) a local object on the other party. the object is pickled locally and unpickled on the remote side, thus moved by value. changes made to the remote object will not reflect locally."
+3. `execute`: allows execute arbitrary statements on the remote RPyC server container the remote node.
 
 # What about Node's communication?
 ## TCP
 ## UDP
+# Dynamic Method Insertion
+This is not implemented. But it could be an interesting functionality to have. It basically means the ability to dynamically interact with single objects, by adding methods, replacing existing ones...etc without modifying the underlying class implementation. All this at runtime.
+
+A usecase would be for example, modifying deployed nodes, changing their behavior that could be a production/consumption profile, control algorithm...etc on the fly either manually or programatically, wether the nodes are deployed locally or remotely with RPyC.
+
+Implementing this relies on the `MethodType` function in python's [`types`](https://docs.python.org/3/library/types.html#module-types) module.
