@@ -3,6 +3,7 @@
     1. [Discrete Event-Driven Simulation](#discrete-event-driven-simulation)
         1. [The problem with simpy](#the-problem-with-simpy)
     2. [Realtime Event-Driven node with asyncio](#realtime-event-driven-node-with-asyncio)
+        1. [asyncio and latency](#asyncio-and-latency)      
 2. [What about RPC?](#what-about-rpc)
     1. [RPyC objects latency](#RPyC-objects-latency)
 3. [Dynamic Method Insertion](#dynamic-method-insertion)
@@ -156,6 +157,19 @@ Oh `asyncio`! it took sometime but here we are. Asyncio proved to be an ideal al
 1. `asyncio.sleep(delay)`: With this a coroutine (event) can asynchronously sleep in rt without blocking other coroutines, thus bypassing the uninterruptible sleep we faced with simpy.
 2. `loop.call_soon`: This will attempt immediate invocation of the provided action, the action that is defining what the scheduled event is doing.
 3. `loop.run_coroutine_threadsafe`: (1) and (2) will generate a coroutine object that is thread-safely inserted in a `asyncio` loop for handling. This will return a `concurrent.futures.Future`, that we can use to cancel the event as long as it is still not in processing or processed.
+
+### `asyncio` and latency
+ASGriDS design and current implementation relies heavily on the assumption that node's operations are as asynchronous as possible, and that their internal events loops can execute scheduled events as fast as possible. asyncio's default event loop implementation seems sufficient in simple local deployment cases with modern computer hardware, and situations where the simulation doesn't generate a huge number of events. But when the simulation is distributed on low resource hw (such as Raspi) over a network, with huge number of events, asyncio event loop shows some latency in processing events, that lead to noticeable drifts in time between nodes.
+
+In general this behavior is expected, since the nodes have no explicit time synchronization mechanism, but only implicitly assume they are all keeping up with their realtime clocks (that are supposed synchronized with universal time), given that they can process ASAP. But then, asyncio was chosed with the hope that it provide a stable efficient backend.
+
+Fortunately, [uvloop](https://github.com/MagicStack/uvloop) is drop-in replacement for asyncio's default event loop, that provides much faster implementation that proved, in our case, to be capable of greatly reducing events processing latency. Bellow is snippet that shows how simple it is to deploy:
+
+```python
+import asyncio
+import uvloop
+asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
+```
 
 # What about RPC?
 A straightforward way to implemented a central point of simulation control and deployment on remote nodes, is using a Remote Procedure Calling approach.
